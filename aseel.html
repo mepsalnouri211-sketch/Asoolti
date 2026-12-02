@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Anniversary Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,400;1,9..144,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* Layout idea: one centered night-sky stage; a title, a 4x3 card board, and a full-screen reveal on win. */
+  :root {
+    --night: #240b22;
+    --plum: #3d1536;
+    --rose: #ff5c8a;
+    --cream: #fff0e4;
+    --gold: #f5c978;
+    --display: "Fraunces", Georgia, "Times New Roman", serif;
+    --body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(120% 90% at 50% 0%, var(--plum) 0%, var(--night) 70%);
+    color: var(--cream);
+    font-family: var(--body);
+    overflow-x: hidden;
+  }
+  .sky { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .sky span {
+    position: absolute; bottom: -40px; color: var(--rose); opacity: .22;
+    animation: rise linear infinite;
+  }
+  @keyframes rise { to { transform: translateY(-110vh) rotate(25deg); } }
+
+  main {
+    position: relative; z-index: 1; min-height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 20px; padding: 24px 16px;
+  }
+  .eyebrow { margin: 0; letter-spacing: .28em; text-transform: uppercase; font-size: .75rem; color: var(--gold); }
+  h1 {
+    margin: 0; font-family: var(--display); font-style: italic; font-weight: 700;
+    font-size: clamp(2.2rem, 9vw, 4rem); line-height: 1.05; text-align: center; text-wrap: balance;
+  }
+  h1 em { color: var(--rose); font-style: italic; }
+  .sub { margin: 0; max-width: 34ch; text-align: center; color: #e9cfd8; line-height: 1.5; text-wrap: balance; }
+
+  button { font: inherit; color: inherit; }
+  .btn {
+    background: var(--rose); color: #2b0a1c; border: 0; border-radius: 999px;
+    padding: 14px 32px; font-weight: 700; font-size: 1.05rem; cursor: pointer;
+    box-shadow: 0 8px 28px rgba(255,92,138,.35); transition: transform .15s;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+  .hud { display: flex; gap: 24px; font-size: .95rem; color: #e9cfd8; font-variant-numeric: tabular-nums; }
+  .hud b { color: var(--gold); font-weight: 700; }
+
+  .board {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    width: min(92vw, 420px);
+  }
+  .card { aspect-ratio: 3 / 4; perspective: 700px; background: none; border: 0; padding: 0; cursor: pointer; }
+  .inner { position: relative; width: 100%; height: 100%; transition: transform .45s; transform-style: preserve-3d; }
+  .card.up .inner, .card.done .inner { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; border-radius: 14px; backface-visibility: hidden;
+    display: grid; place-items: center;
+  }
+  .back {
+    background:
+      radial-gradient(circle at 50% 50%, rgba(255,255,255,.14) 0 2px, transparent 3px) 0 0 / 14px 14px,
+      linear-gradient(160deg, #b8325f, #7d1d47);
+    border: 2px solid rgba(245,201,120,.55); font-size: 1.6rem;
+  }
+  .front {
+    transform: rotateY(180deg); background: var(--cream); font-size: clamp(1.8rem, 8vw, 2.6rem);
+    border: 2px solid var(--gold);
+  }
+  .card.done .front { background: #ffd9e4; box-shadow: 0 0 22px rgba(255,92,138,.6); }
+
+  .hidden { display: none !important; }
+
+  /* Reveal */
+  .win {
+    position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; padding: 24px 16px; text-align: center;
+    background: rgba(36, 11, 34, .94);
+    animation: fade .8s both;
+  }
+  @keyframes fade { from { opacity: 0; } }
+  .win .big {
+    margin: 0; font-family: var(--display); font-style: italic; font-weight: 700;
+    font-size: clamp(2.6rem, 12vw, 5.5rem); line-height: 1.05; color: var(--cream); text-wrap: balance;
+  }
+  .win .from { margin: 0; font-family: var(--display); font-style: italic; font-size: clamp(1.4rem, 6vw, 2.2rem); color: var(--rose); }
+  .win .pop { font-size: 3rem; animation: beat 1.2s ease-in-out infinite; }
+  @keyframes beat { 50% { transform: scale(1.2); } }
+  canvas#fx { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sky span, .win .pop { animation: none; }
+    .inner { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="sky" id="sky" aria-hidden="true"></div>
+
+<main>
+  <section id="intro" style="display:flex;flex-direction:column;align-items:center;gap:20px">
+    <p class="eyebrow">Happy Anniversary</p>
+    <h1>A little game,<br>just for <em>you</em></h1>
+    <p class="sub">Match every pair of our favorite things. Win, and there's a message waiting for you.</p>
+    <button class="btn" id="start" type="button">Play</button>
+  </section>
+
+  <section id="game" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:20px">
+    <h1 style="font-size:clamp(1.8rem,7vw,2.6rem)">Find the <em>pairs</em></h1>
+    <div class="hud"><span>Moves <b id="moves">0</b></span><span>Pairs <b id="pairs">0</b>/6</span></div>
+    <div class="board" id="board"></div>
+  </section>
+</main>
+
+<div class="win hidden" id="win" role="dialog" aria-live="polite" aria-label="You won">
+  <div class="pop" aria-hidden="true">💖</div>
+  <p class="big">Galbi ro7i 7yati</p>
+  <p class="from">from your love nori</p>
+  <button class="btn" id="again" type="button" style="margin-top:12px">Play again</button>
+</div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script>
+(function () {
+  var SYMBOLS = ["🌹", "💍", "🧸", "🍫", "💌", "🌙"];
+  var board = document.getElementById("board");
+  var intro = document.getElementById("intro");
+  var game = document.getElementById("game");
+  var win = document.getElementById("win");
+  var movesEl = document.getElementById("moves");
+  var pairsEl = document.getElementById("pairs");
+  var first = null, lock = false, moves = 0, pairs = 0;
+
+  // floating hearts
+  var sky = document.getElementById("sky");
+  for (var i = 0; i < 16; i++) {
+    var s = document.createElement("span");
+    s.textContent = "♥";
+    s.style.left = Math.random() * 100 + "%";
+    s.style.fontSize = (14 + Math.random() * 30) + "px";
+    s.style.animationDuration = (12 + Math.random() * 14) + "s";
+    s.style.animationDelay = (-Math.random() * 20) + "s";
+    sky.appendChild(s);
+  }
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function newGame() {
+    board.innerHTML = "";
+    first = null; lock = false; moves = 0; pairs = 0;
+    movesEl.textContent = "0"; pairsEl.textContent = "0";
+    shuffle(SYMBOLS.concat(SYMBOLS)).forEach(function (sym) {
+      var c = document.createElement("button");
+      c.type = "button";
+      c.className = "card";
+      c.dataset.sym = sym;
+      c.setAttribute("aria-label", "Hidden card");
+      c.innerHTML = '<div class="inner"><div class="face back" aria-hidden="true">♥</div><div class="face front" aria-hidden="true">' + sym + '</div></div>';
+      c.addEventListener("click", function () { flip(c); });
+      board.appendChild(c);
+    });
+  }
+
+  function flip(c) {
+    if (lock || c.classList.contains("up") || c.classList.contains("done")) return;
+    c.classList.add("up");
+    c.setAttribute("aria-label", "Card " + c.dataset.sym);
+    if (!first) { first = c; return; }
+    moves++; movesEl.textContent = moves;
+    var a = first, b = c;
+    first = null;
+    if (a.dataset.sym === b.dataset.sym) {
+      [a, b].forEach(function (x) { x.classList.remove("up"); x.classList.add("done"); });
+      pairs++; pairsEl.textContent = pairs;
+      if (pairs === SYMBOLS.length) setTimeout(celebrate, 700);
+    } else {
+      lock = true;
+      setTimeout(function () {
+        [a, b].forEach(function (x) { x.classList.remove("up"); x.setAttribute("aria-label", "Hidden card"); });
+        lock = false;
+      }, 850);
+    }
+  }
+
+  // confetti hearts
+  var cv = document.getElementById("fx"), ctx = cv.getContext("2d"), bits = [], raf = null;
+  function size() { cv.width = innerWidth; cv.height = innerHeight; }
+  size(); addEventListener("resize", size);
+  function burst() {
+    var colors = ["#ff5c8a", "#f5c978", "#fff0e4", "#ff9ab7"];
+    for (var i = 0; i < 90; i++) {
+      bits.push({
+        x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .5,
+        v: 2 + Math.random() * 3.5, w: (Math.random() - .5) * 2,
+        s: 14 + Math.random() * 18, c: colors[i % colors.length]
+      });
+    }
+    if (!raf) loop();
+  }
+  function loop() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    bits.forEach(function (p) {
+      p.y += p.v; p.x += p.w;
+      ctx.fillStyle = p.c; ctx.font = p.s + "px sans-serif";
+      ctx.fillText("♥", p.x, p.y);
+    });
+    bits = bits.filter(function (p) { return p.y < cv.height + 30; });
+    if (bits.length) raf = requestAnimationFrame(loop);
+    else { raf = null; ctx.clearRect(0, 0, cv.width, cv.height); }
+  }
+
+  function celebrate() {
+    win.classList.remove("hidden");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      burst(); setTimeout(burst, 1400); setTimeout(burst, 2800);
+    }
+  }
+
+  document.getElementById("start").addEventListener("click", function () {
+    intro.style.display = "none";
+    game.classList.remove("hidden");
+    game.style.display = "flex";
+    newGame();
+  });
+  document.getElementById("again").addEventListener("click", function () {
+    win.classList.add("hidden");
+    newGame();
+  });
+})();
+</script>
+</body>
+</html>
